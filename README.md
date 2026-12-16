@@ -15,30 +15,7 @@ Standard library only. No API keys are needed to run the demo or tests.
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    REQ[TaskRequest] --> S1
-    subgraph S1["System 1 · DecisionHarness"]
-        D[Decider → Decision<br/>label + confidence] --> G{confidence ≥ threshold<br/>and policy allows?}
-        G -- yes --> ACT[execute mapped action]
-    end
-    G -- "no / open-ended label" --> ESC[escalate]
-    ESC --> S2
-    subgraph S2["System 2 · AgentHarness"]
-        P[Planner proposes Step] --> K{kind}
-        K -- tool --> R{GuardedToolRouter<br/>allowlist · quota · approval}
-        R -- allowed --> T[run tool] --> ST[update state] --> V{verifier:<br/>progress? budget left?}
-        V -- continue --> P
-        R -- needs approval --> Q
-        K -- ask --> Q[needs_user]
-        K -- final --> F[completed]
-        V -- stalled / budget --> X[failed: structured Failure]
-    end
-    ACT --> RES[TaskResult + event stream]
-    Q --> RES
-    F --> RES
-    X --> RES
-```
+![System 1 vs. System 2 agent harnesses · Architecture and data flow](docs/architecture.svg)
 
 ## Code map
 
@@ -72,8 +49,8 @@ python demo.py
 ```
 
 1. `"reset my password please"`: System 1, high confidence, action runs.
-2. `"please refund my last order"` for **$40**: System 1 runs the refund.
-3. The same text for **$400**: the refund policy blocks it, so the request escalates to System 2, which asks for the missing account.
+2. `"please refund my last order"` for **USD 40**: System 1 runs the refund.
+3. The same text for **USD 400**: the refund policy blocks it, so the request escalates to System 2, which asks for the missing account.
 4. `"why did my invoice double last month?"`: System 1 labels it `investigate` (an open-ended intent), so System 2 reads invoices, then plan changes, finds a reverted upgrade and proposes `issue_credit`. The router **stops and asks for approval** instead of running it.
 5. The same request with `approved={"issue_credit"}`: the credit runs once (quota = 1) and the harness returns a final answer.
 
@@ -83,15 +60,15 @@ Tests (`pytest -q`) also cover a planner that asks for a tool not on the allowli
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 python demo.py
-pytest -q
+python -m pytest -q
 ```
 
 ### Using a real LLM as the System 2 planner (optional)
 
 ```bash
-pip install openai
+python -m pip install openai
 export OPENAI_API_KEY=...            # or OPENAI_BASE_URL=https://openrouter.ai/api/v1 plus that key
 export PLANNER_MODEL=gpt-4.1-mini
 ```
